@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Coffee Data</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    input, button {
+      padding: 8px;
+      margin: 5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      text-align: left;
+    }
+
+    th {
+      background: #f4f4f4;
+    }
+
+    .row-actions button {
+      margin-right: 5px;
+    }
+
+    .error {
+      color: red;
+      margin-top: 10px;
+    }
+
+    .success {
+      color: green;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>Coffee Shops</h2>
+
+<!-- FORM -->
+<div>
+  <input id="name" placeholder="Name" />
+  <input id="location" placeholder="Location" />
+  <input id="notes" placeholder="Notes" />
+  <button onclick="handleAdd()">Add Shop</button>
+</div>
+
+<div id="message"></div>
+
+<!-- TABLE -->
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Location</th>
+      <th>Notes</th>
+      <th>Created</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyUKh6MimP6hZVVTnLjaVxhAtvGdwXQBafz_blO7qRYV4fzQsnQdzaXkY0Rg_AOv86K/exec";
+
+/* ---------------- LOAD ---------------- */
+async function loadData() {
+  try {
+    const res = await fetch(`${SCRIPT_URL}?action=load`);
+    const json = await res.json();
+
+    if (!json.ok) {
+      showMessage(json.error, "error");
+      return;
+    }
+
+    renderTable(json.data);
+
+  } catch (err) {
+    showMessage("Failed to load data (check connection)", "error");
+    console.error(err);
+  }
+}
+
+/* ---------------- ADD ---------------- */
+async function handleAdd() {
+  const shop = {
+    name: document.getElementById("name").value,
+    location: document.getElementById("location").value,
+    notes: document.getElementById("notes").value
+  };
+
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "add",
+        data: shop
+      })
+    });
+
+    const json = await res.json();
+
+    if (!json.ok) {
+      showMessage(json.error, "error");
+      return;
+    }
+
+    showMessage("Shop added!", "success");
+
+    document.getElementById("name").value = "";
+    document.getElementById("location").value = "";
+    document.getElementById("notes").value = "";
+
+    loadData();
+
+  } catch (err) {
+    showMessage("Network error (offline or blocked request)", "error");
+    console.error(err);
+  }
+}
+
+/* ---------------- DELETE ---------------- */
+async function deleteShop(id) {
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "delete",
+        id: id
+      })
+    });
+
+    const json = await res.json();
+
+    if (!json.ok) {
+      showMessage(json.error, "error");
+      return;
+    }
+
+    showMessage("Deleted!", "success");
+    loadData();
+
+  } catch (err) {
+    showMessage("Delete failed (network issue)", "error");
+  }
+}
+
+/* ---------------- RENDER ---------------- */
+function renderTable(data) {
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+
+  data.forEach(item => {
+    const row = document.createElement("tr");
+
+    row.innerHTML = `
+      <td>${item.name}</td>
+      <td>${item.location}</td>
+      <td>${item.notes}</td>
+      <td>${item.createdAt}</td>
+      <td class="row-actions">
+        <button onclick="deleteShop('${item.id}')">Delete</button>
+      </td>
+    `;
+
+    tbody.appendChild(row);
+  });
+}
+
+/* ---------------- MESSAGE ---------------- */
+function showMessage(msg, type) {
+  const el = document.getElementById("message");
+  el.className = type;
+  el.textContent = msg;
+
+  setTimeout(() => {
+    el.textContent = "";
+  }, 3000);
+}
+
+/* ---------------- START ---------------- */
+loadData();
+</script>
+
+</body>
+</html>
